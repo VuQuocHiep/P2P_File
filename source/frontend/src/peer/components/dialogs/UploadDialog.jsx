@@ -2,12 +2,12 @@ export default function UploadDialog() {
   return (
     <dialog id="upload-dialog">
       <div className="dialog-top">
-        <h2>Thêm file vào mạng</h2>
+        <h2 id="upload-dialog-title">Thêm file vào mạng</h2>
         <button type="button" className="ghost small" data-close="upload-dialog" aria-label="Đóng">
           ✕
         </button>
       </div>
-      <p className="section-note">
+      <p id="upload-dialog-note" className="section-note">
         File được lưu ở peer này. Tracker tự quét VirusTotal; file sạch sẽ được duyệt để các máy
         khác tải trực tiếp qua TCP.
       </p>

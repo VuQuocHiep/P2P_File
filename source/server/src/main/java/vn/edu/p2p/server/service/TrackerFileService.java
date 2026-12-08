@@ -81,18 +81,21 @@ public class TrackerFileService {
                             file.manifest.sameContent(input.manifest()),
                             "Manifest xung đột với file đã đăng ký.");
                     if (!java.util.Objects.equals(file.roomId, roomId)) {
+                        file.holders
+                                .keySet()
+                                .removeIf(id -> context.peers.findPeerById(id).isEmpty());
+                        file.scanConsentPeers.retainAll(file.holders.keySet());
                         boolean canMoveToRoom =
                                 file.roomId == null
                                         && roomId != null
                                         && a.username.equals(file.submittedBy)
                                         && file.holders.keySet().stream()
                                                 .map(id -> context.peers.findPeerById(id).orElse(null))
+                                                .filter(Objects::nonNull)
                                                 .allMatch(
                                                         holder ->
-                                                                holder != null
-                                                                        && roomService.member(
-                                                                                holder.owner,
-                                                                                roomId));
+                                                                roomService.member(
+                                                                        holder.owner, roomId));
                         access.require(
                                 canMoveToRoom,
                                 "File đã thuộc phòng khác hoặc đã có người ngoài phòng giữ ở danh mục công khai.");

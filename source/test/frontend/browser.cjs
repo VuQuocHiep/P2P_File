@@ -95,6 +95,7 @@ async function fixture(role) {
       status: 'ACTIVE',
     },
   ];
+  const roomScopedFiles = {};
 
   function snapshot() {
     const user = {
@@ -237,7 +238,34 @@ async function fixture(role) {
           members: 1,
           files: 0,
         });
-      if (/\/api\/rooms\/[^/]+\/(files|requests|members)$/.test(url.pathname)) return send([]);
+      if (/\/api\/rooms\/[^/]+\/files$/.test(url.pathname) && request.method === 'POST') {
+        const roomId = url.pathname.split('/')[3];
+        const room = rooms.find((item) => item.id === roomId);
+        const manifest = {
+          id: 'f'.repeat(64),
+          name: 'room-secret.txt',
+          size: 512,
+          chunkSize: 262144,
+          hashes: ['f'.repeat(64)],
+        };
+        const created = {
+          manifest,
+          status: 'APPROVED',
+          submittedBy: 'alice',
+          sources: 1,
+          holders: 1,
+          roomId,
+        };
+        files.push(created);
+        roomScopedFiles[roomId] = [...(roomScopedFiles[roomId] || []), created];
+        if (room) room.files = roomScopedFiles[roomId].length;
+        return send({ message: 'Đã chia sẻ vào phòng ' + roomId + '.', manifest });
+      }
+      if (/\/api\/rooms\/[^/]+\/files$/.test(url.pathname)) {
+        const roomId = url.pathname.split('/')[3];
+        return send(roomScopedFiles[roomId] || []);
+      }
+      if (/\/api\/rooms\/[^/]+\/(requests|members)$/.test(url.pathname)) return send([]);
       if (url.pathname.endsWith('/sources'))
         return send([
           {
@@ -594,11 +622,50 @@ async function run() {
     const roomUrl = page.url();
     await page.locator('[data-tab="rooms"]').click();
     await page.locator('#room-name').waitFor();
+    assert.equal(
+      await page.locator('#open-upload').isHidden(),
+      true,
+      'layout upload button must hide on rooms list so users do not upload publicly by mistake',
+    );
     let roomText = await page.locator('#content').textContent();
     assert.ok(roomText.includes('Phòng đang mở'), 'other rooms must be discoverable');
     assert.ok(roomText.includes('Phòng của Bob'));
     await page.locator('#room-name').fill('Nhóm học tập');
     await page.locator('button[data-request-key="room-create"]').click();
+    await page.locator('#room-detail').waitFor();
+    assert.equal(await page.locator('#open-upload').isVisible(), true);
+    assert.ok((await page.locator('#open-upload').textContent()).includes('Tải file lên phòng'));
+    assert.ok((await page.locator('#stats').textContent()).includes('FILE TRONG PHÒNG'));
+    assert.ok((await page.locator('#stats').textContent()).includes('THÀNH VIÊN PHÒNG'));
+    await page.locator('#room-detail [data-action="room-upload"]').click();
+    await page.locator('#upload-dialog').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#upload-room').inputValue(), 'alice-room');
+    assert.ok(
+      (await page.locator('#upload-dialog-title').textContent()).includes('Nhóm học tập'),
+    );
+    await page
+      .locator('#upload-form input[type="file"]')
+      .setInputFiles({ name: 'room-secret.txt', mimeType: 'text/plain', buffer: Buffer.from('secret') });
+    await page.locator('#upload-form button[type="submit"]').click();
+    await page.locator('#upload-dialog').waitFor({ state: 'hidden' });
+    await page.waitForFunction(() =>
+      document.querySelector('#room-detail')?.textContent.includes('1 file'),
+    );
+    assert.ok((await page.locator('#room-detail').textContent()).includes('room-secret.txt'));
+    assert.equal(
+      peer.calls.filter((call) => call.path === '/api/rooms/alice-room/files' && call.method === 'POST')
+        .length,
+      1,
+    );
+    await page.locator('[data-tab="explore"]').click();
+    await page.locator('.file-grid').waitFor();
+    assert.equal(
+      (await page.locator('#content').textContent()).includes('room-secret.txt'),
+      false,
+      'room file must never appear in the common explore list',
+    );
+    await page.locator('[data-tab="rooms"]').click();
+    await page.locator('[data-key="room-alice-room"] [data-action="room-open"]').click();
     await page.locator('#room-detail').waitFor();
     roomText = await page.locator('#room-detail').textContent();
     assert.ok(roomText.includes('Nhóm học tập'), 'the owner lands in the new room');

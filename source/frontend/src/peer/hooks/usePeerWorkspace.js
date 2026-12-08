@@ -60,6 +60,24 @@ export function usePeerWorkspace() {
     listen($('#logout'), 'click', () =>
       auth.logout().catch((error) => UI.toast(error.message, true)),
     );
+    function updateUploadDialogCopy(selectedRoom = '') {
+      const title = $('#upload-dialog-title');
+      const note = $('#upload-dialog-note');
+      const matched = selectedRoom
+        ? (model.rooms || []).find((r) => r.id === selectedRoom)
+        : null;
+      if (title) {
+        title.textContent = selectedRoom
+          ? `Chia sẻ file vào phòng ${matched ? matched.name : selectedRoom}`
+          : 'Thêm file vào mạng';
+      }
+      if (note) {
+        note.textContent = selectedRoom
+          ? 'File chỉ hiển thị trong phòng chia sẻ này; người ngoài phòng sẽ không thấy ở danh sách file chung và không thể tải về.'
+          : 'File được lưu ở peer này. Tracker tự quét VirusTotal; file sạch sẽ được duyệt để các máy khác tải trực tiếp qua TCP.';
+      }
+    }
+
     function syncUploadRooms(selectedRoom = '') {
       const select = $('#upload-room');
       if (!select) return;
@@ -75,34 +93,37 @@ export function usePeerWorkspace() {
         option.textContent = `Phòng: ${item.name} (${item.id})`;
         select.appendChild(option);
       }
-      select.value = joined.some((r) => r.id === selectedRoom) ? selectedRoom : '';
+      if (selectedRoom && !joined.some((r) => r.id === selectedRoom)) {
+        const fallbackOption = document.createElement('option');
+        fallbackOption.value = selectedRoom;
+        fallbackOption.textContent = `Phòng: ${selectedRoom}`;
+        select.appendChild(fallbackOption);
+      }
+      select.value = selectedRoom || '';
+      updateUploadDialogCopy(select.value);
     }
 
     function openUpload(defaultRoom = '') {
-      const hadRoom =
-        !defaultRoom || (model.rooms || []).some((r) => r.id === defaultRoom);
       syncUploadRooms(defaultRoom);
       $('#upload-dialog').showModal();
       let touched = false;
       const select = $('#upload-room');
       const onChange = () => {
         touched = true;
+        updateUploadDialogCopy(select?.value || '');
       };
-      select?.addEventListener('change', onChange, { once: true });
+      select?.addEventListener('change', onChange);
       data.loadRooms().finally(() => select?.removeEventListener('change', onChange)).then(() => {
         if (!$('#upload-dialog')?.open) return;
-        const desired = touched ? select?.value || '' : hadRoom ? select?.value || '' : defaultRoom;
+        const desired = touched ? select?.value || '' : defaultRoom;
         syncUploadRooms(desired);
       });
     }
 
+    listen($('#upload-room'), 'change', (event) => updateUploadDialogCopy(event.target.value));
+
     listen($('#open-upload'), 'click', () => {
-      const currentRoom =
-        model.tab === 'rooms' &&
-        model.roomId &&
-        model.rooms.some((r) => r.id === model.roomId && (r.mine || r.membership === 'APPROVED'))
-          ? model.roomId
-          : '';
+      const currentRoom = model.tab === 'rooms' && model.roomId ? model.roomId : '';
       openUpload(currentRoom);
     });
     listen($('#upload-form'), 'submit', (event) => {

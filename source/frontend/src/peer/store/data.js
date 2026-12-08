@@ -9,12 +9,16 @@ export function createPeerData({ model, render, showLogin, showApp, client = pee
   let revision = 0;
   let polling = null;
   let catalogRequest = null;
+  let roomsLoading = false;
+  let lastRoomsAt = 0;
 
   function invalidate() {
     generation++;
     catalogRequest?.abort();
     catalogRequest = null;
     polling = null;
+    roomsLoading = false;
+    lastRoomsAt = 0;
   }
 
   function acceptSnapshot(next) {
@@ -23,6 +27,14 @@ export function createPeerData({ model, render, showLogin, showApp, client = pee
     applyState(model, next);
     if ($('#app').classList.contains('hidden')) showApp(next);
     else render();
+    if (
+      model.tab === 'rooms' &&
+      !roomsLoading &&
+      typeof client.rooms === 'function' &&
+      Date.now() - lastRoomsAt >= 3000
+    ) {
+      loadRooms();
+    }
   }
 
   async function loadCatalog() {
@@ -52,6 +64,8 @@ export function createPeerData({ model, render, showLogin, showApp, client = pee
   async function loadRooms() {
     if (model.snapshot?.user?.status !== 'APPROVED') return;
     const session = generation;
+    roomsLoading = true;
+    lastRoomsAt = Date.now();
     try {
       const list = await client.rooms();
       if (session !== generation) return;
@@ -79,6 +93,8 @@ export function createPeerData({ model, render, showLogin, showApp, client = pee
       model.roomMembers = {};
       if (model.tab === 'rooms') render();
       if (error.status !== 403) UI.toast(error.message, true);
+    } finally {
+      if (session === generation) roomsLoading = false;
     }
   }
 

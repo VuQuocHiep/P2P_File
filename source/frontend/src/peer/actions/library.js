@@ -10,7 +10,10 @@ export function createLibraryActions({ model, data, requests, client = peerApi }
       try {
         const formData = new FormData(form);
         const targetRoom = String(formData.get('roomId') || '').trim();
-        const result = await client.upload(formData);
+        const result =
+          targetRoom && typeof client.uploadRoomFile === 'function'
+            ? await client.uploadRoomFile(targetRoom, formData)
+            : await client.upload(formData);
         if (session !== data.session || !model.snapshot?.user) return;
         UI.toast(result.message);
         form.reset();

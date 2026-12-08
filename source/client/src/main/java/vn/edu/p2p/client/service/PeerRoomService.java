@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import vn.edu.p2p.client.dto.request.*;
 import vn.edu.p2p.client.dto.response.*;
 import vn.edu.p2p.client.model.Entry;
@@ -74,6 +75,11 @@ public class PeerRoomService {
                         "/api/rooms/" + id(roomId) + "/members/" + encode(username),
                         null),
                 MessageResponse.class);
+    }
+
+    /** Uploads a new file directly into the given room so it never enters the public catalog. */
+    public UploadResponse upload(String roomId, MultipartFile file) throws Exception {
+        return libraryService.upload(file, id(roomId));
     }
 
     /** Moves one library file into a room and re-advertises it with the room scope. */

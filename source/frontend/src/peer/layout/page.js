@@ -1,7 +1,7 @@
 import { $, updateHTML } from '../../shared/dom.js';
 import { ready } from '../store/state.js';
 import { titles, notes } from '../router/tabs.js';
-import { statCards } from '../components/stats.js';
+import { statCards, roomStatCards } from '../components/stats.js';
 import { explore } from '../pages/explore.js';
 import { rooms } from '../pages/rooms.js';
 import { downloads } from '../pages/downloads.js';
@@ -22,11 +22,37 @@ export function createPeerRenderer(model) {
       !ready(state) || state.connection !== 'Đã kết nối tracker',
     );
     $('#peer-address').textContent = `${state.name} · TCP ${state.host}:${state.tcpPort}`;
-    updateHTML($('#stats'), statCards(state));
-    $('#page-title').textContent = titles[tab];
-    $('#breadcrumb').textContent = titles[tab];
-    $('#page-note').textContent = notes[tab];
-    $('#open-upload').disabled = !ready(state);
+    const selectedRoom =
+      tab === 'rooms' && model.roomId
+        ? (model.rooms || []).find((r) => r.id === model.roomId) || null
+        : null;
+    const activeRoom =
+      selectedRoom && (selectedRoom.mine || selectedRoom.membership === 'APPROVED')
+        ? selectedRoom
+        : null;
+    updateHTML(
+      $('#stats'),
+      selectedRoom
+        ? roomStatCards(
+            selectedRoom,
+            model.roomFiles[selectedRoom.id] || [],
+            model.roomRequests[selectedRoom.id] || [],
+          )
+        : statCards(state),
+    );
+    $('#page-title').textContent = selectedRoom ? selectedRoom.name : titles[tab];
+    $('#breadcrumb').textContent = selectedRoom
+      ? `${titles[tab]} / ${selectedRoom.name}`
+      : titles[tab];
+    $('#page-note').textContent = selectedRoom
+      ? `Mã phòng ${selectedRoom.id} · Chủ phòng ${selectedRoom.owner}`
+      : notes[tab];
+    const uploadButton = $('#open-upload');
+    if (uploadButton) {
+      uploadButton.disabled = !ready(state);
+      uploadButton.classList.toggle('hidden', tab === 'rooms' && !activeRoom);
+      uploadButton.textContent = activeRoom ? '＋ Tải file lên phòng' : '＋ Chia sẻ file';
+    }
     const notice = $('#notice');
     if (state.user.status !== 'APPROVED') {
       notice.textContent = 'Tài khoản đang chờ quản trị viên duyệt. Trạng thái sẽ tự cập nhật.';

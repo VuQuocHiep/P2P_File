@@ -3,6 +3,7 @@ package vn.edu.p2p.client.controller;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import vn.edu.p2p.client.dto.request.*;
 import vn.edu.p2p.client.dto.response.*;
 import vn.edu.p2p.client.service.PeerRoomService;
@@ -89,6 +90,16 @@ public class PeerRoomController {
     public List<FileResponse> files(@PathVariable String id, HttpServletRequest r) throws Exception {
         auth(r);
         return service.files(id);
+    }
+
+    @PostMapping("/{id}/files")
+    public UploadResponse upload(
+            @PathVariable String id,
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest r)
+            throws Exception {
+        auth(r);
+        return service.upload(id, file);
     }
 
     @PatchMapping("/{id}/files/{fileId}")

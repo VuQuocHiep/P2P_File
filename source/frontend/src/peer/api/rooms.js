@@ -15,4 +15,6 @@ export const roomsApi = {
     api(`/api/rooms/${id}/members/${encodeURIComponent(username)}`, { method: 'DELETE' }),
   shareRoomFile: (id, fileId) =>
     api(`/api/rooms/${id}/files/${fileId}`, { method: 'PATCH', body: {} }),
+  uploadRoomFile: (id, body) =>
+    api(`/api/rooms/${encodeURIComponent(id)}/files`, { method: 'POST', body }),
 };
