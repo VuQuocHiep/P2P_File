@@ -105,7 +105,6 @@ export function createPeerData({ model, render, showLogin, showApp, client = pee
     const request = (async () => {
       try {
         const next = await client.status();
-        // A response started before logout or a newer live snapshot cannot replace it.
         if (session !== generation || startedAtRevision !== revision) return;
         acceptSnapshot(next);
       } catch (error) {

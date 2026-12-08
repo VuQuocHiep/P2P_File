@@ -241,27 +241,11 @@ public class PeerDownloadService {
                     futures.add(
                             workers.submit(
                                     () -> {
-                                        for (int attempt = 0;
-                                                attempt < sources.size() && active(jobId);
-                                                attempt++) {
-                                            Source source =
-                                                    sources.get(
-                                                            (offset + attempt) % sources.size());
-                                            if (!source.chunks().contains(index)
-                                                    || failures.computeIfAbsent(
-                                                                            source.id(),
-                                                                            k ->
-                                                                                    new AtomicInteger())
-                                                                    .get()
-                                                            >= 2) continue;
+                                        for (int attempt = 0;attempt < sources.size() && active(jobId);attempt++) {
+                                            Source source =sources.get((offset + attempt) % sources.size());
+                                            if (!source.chunks().contains(index)|| failures.computeIfAbsent(source.id(),k ->new AtomicInteger()).get()>= 2) continue;
                                             try {
-                                                byte[] bytes =
-                                                        context.peerSourceService.fetchObserved(
-                                                                source,
-                                                                entry.manifest,
-                                                                index,
-                                                                "Tải file",
-                                                                () -> !active(jobId));
+                                                byte[] bytes =context.peerSourceService.fetchObserved(source,entry.manifest,index,"Tải file",() -> !active(jobId));
                                                 synchronized (context.storage.monitor()) {
                                                     if (!active(jobId)) return;
                                                     Path part =

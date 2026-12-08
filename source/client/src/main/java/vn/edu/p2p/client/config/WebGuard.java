@@ -36,7 +36,7 @@ class WebGuard extends OncePerRequestFilter {
             }
             boolean exclusive = path.equals("/api/auth/login") || path.equals("/api/auth/logout");
             var lock = sessions.sessionLock(exclusive);
-            lock.lock();
+            lock.lock();//tránh nhiều request đăng nhập/đăng xuất cùng lúc làm xung đột dữ liệu session
             try {
                 var session = request.getSession(false);
                 if (session != null && sessions.ownsSession(

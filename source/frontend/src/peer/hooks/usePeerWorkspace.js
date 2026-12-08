@@ -136,7 +136,6 @@ export function usePeerWorkspace() {
     });
     listen(document, 'submit', (event) => {
       const form = event.target;
-      // A control named "id" shadows form.id, so read the id attribute instead of the property.
       const formId = form instanceof HTMLFormElement ? form.getAttribute('id') : '';
       if (formId === 'room-create-form') {
         event.preventDefault();

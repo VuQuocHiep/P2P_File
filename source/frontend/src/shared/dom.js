@@ -72,3 +72,6 @@ function patchNode(current, next) {
     current.value = selected;
   }
 }
+//updateHTML()	Cập nhật giao diện HTML, hạn chế render lại không cần thiết và giữ trạng thái tương tác.
+//patchChildren()	So sánh các phần tử DOM cũ và mới, thực hiện thêm, xóa, di chuyển hoặc tái sử dụng phần tử.
+//patchNode()	Cập nhật nội dung và thuộc tính của từng node, cố gắng giữ trạng thái nhập liệu và lựa chọn của người dùng.

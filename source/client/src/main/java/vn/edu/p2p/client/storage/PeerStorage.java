@@ -57,7 +57,6 @@ public class PeerStorage implements AutoCloseable {
                         : new State();
     }
 
-    /** Keep the original profile at its existing path and isolate additional accounts. */
     public synchronized void selectAccount(String username) throws IOException {
         if (username.equals(state.owner)) return;
         Path target = originalOwner.isBlank() || username.equals(originalOwner)
@@ -91,11 +90,8 @@ public class PeerStorage implements AutoCloseable {
             try {
                 deleteManagedFile(id);
             } catch (IOException ignored) {
-                /* Retry after startup. */
             }
         }
-        // Never trust a checkpoint bit alone: verify all stored chunks and completed files on
-        // startup.
         for (Entry e : state.library.values()) {
             e.manifest.validate();
             if (e.complete
@@ -180,7 +176,6 @@ public class PeerStorage implements AutoCloseable {
             throw new IllegalArgumentException("File ID không hợp lệ.");
     }
 
-    /** Deletes only hash-addressed application copies, never the original uploaded path. */
     public synchronized void deleteManagedFile(String fileId) throws IOException {
         validateFileId(fileId);
         Path actualRoot = root.toRealPath();

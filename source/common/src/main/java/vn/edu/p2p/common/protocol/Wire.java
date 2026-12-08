@@ -3,9 +3,8 @@ package vn.edu.p2p.common.protocol;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.*;
 
-/** One request per TCP connection: magic, bounded JSON header, then length-prefixed raw chunk. */
 public final class Wire {
-    public static final int MAGIC = 0x504D3031; // PM01
+    public static final int MAGIC = 0x504D3031; 
     public static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
 
     public static void write(DataOutputStream out, ChunkRequest request) throws IOException {

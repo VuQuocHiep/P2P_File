@@ -11,7 +11,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
-/** One bounded, verified chunk transaction per socket; no assumptions about TCP read boundaries. */
 public final class TcpChunkClient implements AutoCloseable {
     private final AtomicLong requests = new AtomicLong(), failures = new AtomicLong();
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
@@ -52,8 +51,6 @@ public final class TcpChunkClient implements AutoCloseable {
                 byte[] bytes = new byte[expected];
                 int offset = 0;
                 while (offset < expected) {
-                    // Size the next read from ready bytes, not the whole grant: a slow sender
-                    // must still update live counters. A minimum of 1 also detects EOF correctly.
                     int requested = Math.min(expected - offset, Math.max(1, input.available()));
                     int grant =
                             bandwidth.acquire(

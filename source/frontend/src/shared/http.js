@@ -1,4 +1,3 @@
-/** Same-origin JSON/FormData transport shared by the two applications. */
 export async function api(path, options = {}) {
   const headers = { 'X-PeerMesh': '1', ...(options.headers || {}) };
   let body = options.body;

@@ -39,7 +39,7 @@ public abstract class SnapshotSocket extends TextWebSocketHandler implements Aut
         connections.put(session.getId(), connection);
         connection.task =
                 timer.scheduleWithFixedDelay(
-                        () -> push(connection), 0, 1000, TimeUnit.MILLISECONDS);
+                        () -> push(connection), 0, 1000, TimeUnit.MILLISECONDS);//tự động gửi dữ liệu
     }
 
     private void push(SnapshotConnection connection) {
@@ -78,7 +78,7 @@ public abstract class SnapshotSocket extends TextWebSocketHandler implements Aut
                 disconnect(connection, CloseStatus.SERVER_ERROR);
             }
         }
-    }
+    }//server->client
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {

@@ -106,3 +106,7 @@ public class VirusTotalClient {
         return MalwareReport.state("READY", "Quét hoàn tất. Chờ ít nhất 15 giây rồi bấm Lấy báo cáo theo SHA-256.", analysisId);
     }
 }
+/*Content-Disposition: form-data: Báo cho server biết đang gửi dữ liệu dạng form.
+name="file": Tên trường dữ liệu mà server nhận.
+filename="sample.bin": Tên file được gửi lên (ở đây đặt tên mẫu).
+Content-Type: application/octet-stream: Báo rằng nội dung file là dữ liệu nhị phân. */

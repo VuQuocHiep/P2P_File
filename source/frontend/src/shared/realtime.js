@@ -28,7 +28,7 @@ export class LiveChannel {
       if (this.socket !== socket) return;
       this.connected = true;
       this.retryMs = 1000;
-      this.lastFrame = Date.now();
+      this.lastFrame = Date.now(); 
       this.onState(true);
     };
     socket.onmessage = (event) => {
