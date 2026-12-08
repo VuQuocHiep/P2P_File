@@ -240,3 +240,33 @@ test('closing a dialog invalidates its in-flight response', async () => {
   pending.resolve([]);
   await request; // The document stub has no dialog methods: reopening would fail this test.
 });
+
+test('explore view renders only public files and hides room-scoped files from the common list', async () => {
+  const load = createModuleLoader();
+  const { explore } = await load(peer + 'pages/explore.js');
+  const state = {
+    user: { status: 'APPROVED' },
+    peerStatus: 'APPROVED',
+    library: [],
+  };
+  const html = explore(
+    state,
+    [
+      {
+        manifest: { id: 'a'.repeat(64), name: 'public-doc.pdf', size: 1024, hashes: ['h1'] },
+        submittedBy: 'alice',
+        sources: 1,
+        roomId: null,
+      },
+      {
+        manifest: { id: 'b'.repeat(64), name: 'secret-room.pdf', size: 2048, hashes: ['h2'] },
+        submittedBy: 'alice',
+        sources: 1,
+        roomId: 'ltm-room',
+      },
+    ],
+    '',
+  );
+  assert.equal(html.includes('public-doc.pdf'), true);
+  assert.equal(html.includes('secret-room.pdf'), false);
+});

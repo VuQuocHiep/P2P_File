@@ -8,12 +8,20 @@ export function createLibraryActions({ model, data, requests, client = peerApi }
     await requests.run('upload', async () => {
       $('#upload-status').textContent = 'Đang sao chép file, chia phần và tính SHA-256…';
       try {
-        const result = await client.upload(new FormData(form));
+        const formData = new FormData(form);
+        const targetRoom = String(formData.get('roomId') || '').trim();
+        const result = await client.upload(formData);
         if (session !== data.session || !model.snapshot?.user) return;
         UI.toast(result.message);
         form.reset();
         $('#upload-dialog').close();
-        model.tab = 'library';
+        if (targetRoom) {
+          model.tab = 'rooms';
+          model.roomId = targetRoom;
+          await data.loadRooms();
+        } else {
+          model.tab = 'library';
+        }
         await data.poll();
       } finally {
         $('#upload-status').textContent = '';

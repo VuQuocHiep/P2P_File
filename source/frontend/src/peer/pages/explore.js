@@ -2,14 +2,15 @@ import { UI, esc, bytes } from '../../shared/ui.js';
 import { ready } from '../store/state.js';
 
 export function explore(state, catalog, query) {
-  if (!catalog.length)
+  const publicFiles = catalog.filter((f) => !f.roomId);
+  if (!publicFiles.length)
     return UI.empty(
       query
         ? 'Không có file khớp với từ khóa.'
         : 'Chưa có file được duyệt. Hãy chia sẻ file và duyệt tại server.',
     );
   return /* HTML */ `<div class="file-grid">
-    ${catalog
+    ${publicFiles
       .map((f) => {
         const m = f.manifest,
           owned = state.library.some((e) => e.manifest.id === m.id && e.complete),

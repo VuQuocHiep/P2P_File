@@ -79,13 +79,17 @@ public class PeerRoomService {
     /** Moves one library file into a room and re-advertises it with the room scope. */
     public MessageResponse share(String roomId, String fileId) throws Exception {
         String room = id(roomId);
-        String previous;
+        String previousRoom;
+        boolean previousSharing;
         synchronized (context.storage.monitor()) {
             Entry entry = context.library.findByFileId(fileId);
             if (entry == null) throw new IllegalArgumentException("File không có trong thư viện.");
-            if (!entry.sharing) throw new IllegalArgumentException("Bật chia sẻ file trước khi thêm vào phòng.");
-            previous = entry.roomId;
+            if (entry.roomId != null && !entry.roomId.equals(room))
+                throw new IllegalArgumentException("File đã thuộc phòng " + entry.roomId + ".");
+            previousRoom = entry.roomId;
+            previousSharing = entry.sharing;
             entry.roomId = room;
+            entry.sharing = true;
             context.storage.saveCheckpoint();
         }
         try {
@@ -94,13 +98,22 @@ public class PeerRoomService {
             synchronized (context.storage.monitor()) {
                 Entry entry = context.library.findByFileId(fileId);
                 if (entry != null) {
-                    entry.roomId = previous;
+                    entry.roomId = previousRoom;
+                    entry.sharing = previousSharing;
                     context.storage.saveCheckpoint();
                 }
             }
             throw failure;
         }
-        return new MessageResponse("Đã thêm file vào phòng. File mới cần quản trị viên duyệt.");
+        String status;
+        synchronized (context.storage.monitor()) {
+            Entry entry = context.library.findByFileId(fileId);
+            status = entry == null ? "" : entry.catalogStatus;
+        }
+        return new MessageResponse(
+                "APPROVED".equals(status)
+                        ? "Đã chuyển file vào phòng chia sẻ."
+                        : "Đã thêm file vào phòng. Tracker sẽ tự quét và duyệt file hợp lệ.");
     }
 
     private List<RoomView> views(JsonNode data) throws Exception {

@@ -130,8 +130,15 @@ function fileRows(roomId, files = []) {
 }
 
 function shareControl(roomId, library = []) {
+  const uploadButton = /* HTML */ `<button
+    class="small primary"
+    data-action="room-upload"
+    data-room="${esc(roomId)}"
+  >
+    ＋ Tải file lên phòng
+  </button>`;
   const choices = library
-    .filter((e) => e.sharing)
+    .filter((e) => !e.roomId)
     .map(
       (e) =>
         `<option value="${esc(e.manifest.id)}">${esc(e.manifest.name)} (${bytes(
@@ -140,9 +147,13 @@ function shareControl(roomId, library = []) {
     )
     .join('');
   if (!choices)
-    return '<p class="section-note">Bật chia sẻ một file trong Thư viện để thêm vào phòng.</p>';
+    return /* HTML */ `<div class="actions">
+      ${uploadButton}
+      <span class="section-note">Tải file mới trực tiếp vào phòng để chỉ thành viên trong phòng thấy.</span>
+    </div>`;
   return /* HTML */ `<div class="actions">
-    <label for="room-share-${esc(roomId)}" class="section-note">Thêm file vào phòng</label>
+    ${uploadButton}
+    <label for="room-share-${esc(roomId)}" class="section-note">Hoặc chuyển từ thư viện</label>
     <select id="room-share-${esc(roomId)}">
       ${choices}
     </select>

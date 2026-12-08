@@ -11,7 +11,10 @@ export function library(state) {
                 /* HTML */ `<tr data-key="${esc(e.manifest.id)}">
                   <td>
                     <strong>${esc(e.manifest.name)}</strong
-                    ><small class="mono">${e.manifest.id.slice(0, 16)}…</small>
+                    ><small class="mono"
+                      >${e.manifest.id.slice(0, 16)}… ·
+                      ${e.roomId ? 'Phòng ' + esc(e.roomId) : 'Công khai'}</small
+                    >
                   </td>
                   <td>
                     ${bytes(e.manifest.size)}<small

@@ -244,7 +244,23 @@ public class PeerSessionService {
                 files = new ArrayList<>(context.library.findFileIds());
                 jobs = new ArrayList<>(context.jobs.findIds());
             }
-            for (String fileId : files) context.peerLibraryService.advertise(fileId);
+            for (String fileId : files) {
+                try {
+                    context.peerLibraryService.advertise(fileId);
+                } catch (TrackerFailure failure) {
+                    if (failure.status == 403 || failure.status == 404) {
+                        synchronized (context.storage.monitor()) {
+                            Entry entry = context.library.findByFileId(fileId);
+                            if (entry != null && entry.roomId != null) {
+                                entry.sharing = false;
+                                context.storage.saveCheckpoint();
+                                continue;
+                            }
+                        }
+                    }
+                    throw failure;
+                }
+            }
             for (String jobId : jobs) context.peerDownloadService.report(jobId);
             if (context.peerMalwareService != null) context.peerMalwareService.check();
         } catch (Exception e) {

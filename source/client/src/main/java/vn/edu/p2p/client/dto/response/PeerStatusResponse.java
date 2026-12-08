@@ -28,6 +28,7 @@ public record PeerStatusResponse(
             boolean complete,
             boolean sharing,
             String catalogStatus,
+            String roomId,
             List<Integer> chunks) {}
 
     public record JobResponse(

@@ -80,9 +80,35 @@ public class TrackerFileService {
                     access.require(
                             file.manifest.sameContent(input.manifest()),
                             "Manifest xung đột với file đã đăng ký.");
-                    access.require(
-                            java.util.Objects.equals(file.roomId, roomId),
-                            "File đã thuộc phòng khác hoặc đã ở danh mục công khai.");
+                    if (!java.util.Objects.equals(file.roomId, roomId)) {
+                        boolean canMoveToRoom =
+                                file.roomId == null
+                                        && roomId != null
+                                        && a.username.equals(file.submittedBy)
+                                        && file.holders.keySet().stream()
+                                                .map(id -> context.peers.findPeerById(id).orElse(null))
+                                                .allMatch(
+                                                        holder ->
+                                                                holder != null
+                                                                        && roomService.member(
+                                                                                holder.owner,
+                                                                                roomId));
+                        access.require(
+                                canMoveToRoom,
+                                "File đã thuộc phòng khác hoặc đã có người ngoài phòng giữ ở danh mục công khai.");
+                        file.roomId = roomId;
+                        String targetRoom = roomId;
+                        String targetFileId = file.id;
+                        context.tickets
+                                .entrySet()
+                                .removeIf(
+                                        e ->
+                                                targetFileId.equals(e.getValue().fileId())
+                                                        && !roomService.member(
+                                                                e.getValue().username(),
+                                                                targetRoom));
+                        context.log(a.username, "SCOPE_FILE_ROOM", roomId + ":" + file.id);
+                    }
                 }
                 file.holders.put(p.id, List.copyOf(input.chunks()));
                 if (input.scanConsent()) file.scanConsentPeers.add(p.id);

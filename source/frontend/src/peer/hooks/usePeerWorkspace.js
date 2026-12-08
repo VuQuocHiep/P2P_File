@@ -60,7 +60,51 @@ export function usePeerWorkspace() {
     listen($('#logout'), 'click', () =>
       auth.logout().catch((error) => UI.toast(error.message, true)),
     );
-    listen($('#open-upload'), 'click', () => $('#upload-dialog').showModal());
+    function syncUploadRooms(selectedRoom = '') {
+      const select = $('#upload-room');
+      if (!select) return;
+      const joined = (model.rooms || []).filter((r) => r.mine || r.membership === 'APPROVED');
+      select.replaceChildren();
+      const publicOption = document.createElement('option');
+      publicOption.value = '';
+      publicOption.textContent = 'Danh mục chung (Công khai)';
+      select.appendChild(publicOption);
+      for (const item of joined) {
+        const option = document.createElement('option');
+        option.value = item.id;
+        option.textContent = `Phòng: ${item.name} (${item.id})`;
+        select.appendChild(option);
+      }
+      select.value = joined.some((r) => r.id === selectedRoom) ? selectedRoom : '';
+    }
+
+    function openUpload(defaultRoom = '') {
+      const hadRoom =
+        !defaultRoom || (model.rooms || []).some((r) => r.id === defaultRoom);
+      syncUploadRooms(defaultRoom);
+      $('#upload-dialog').showModal();
+      let touched = false;
+      const select = $('#upload-room');
+      const onChange = () => {
+        touched = true;
+      };
+      select?.addEventListener('change', onChange, { once: true });
+      data.loadRooms().finally(() => select?.removeEventListener('change', onChange)).then(() => {
+        if (!$('#upload-dialog')?.open) return;
+        const desired = touched ? select?.value || '' : hadRoom ? select?.value || '' : defaultRoom;
+        syncUploadRooms(desired);
+      });
+    }
+
+    listen($('#open-upload'), 'click', () => {
+      const currentRoom =
+        model.tab === 'rooms' &&
+        model.roomId &&
+        model.rooms.some((r) => r.id === model.roomId && (r.mine || r.membership === 'APPROVED'))
+          ? model.roomId
+          : '';
+      openUpload(currentRoom);
+    });
     listen($('#upload-form'), 'submit', (event) => {
       event.preventDefault();
       library.upload(event.target).catch((error) => UI.toast(error.message, true));
@@ -142,6 +186,7 @@ export function usePeerWorkspace() {
           await room.password(button.dataset.room, button.dataset.hasPassword === 'true');
         else if (action === 'room-kick') await room.kick(button.dataset.room, button.dataset.user);
         else if (action === 'room-delete') await room.destroy(button.dataset.room, button.dataset.name);
+        else if (action === 'room-upload') openUpload(button.dataset.room);
         else if (action === 'room-share') await room.share(button.dataset.room);
         else if (['download', 'pause', 'resume'].includes(action)) await download(action, id);
         else if (action === 'sharing') await library.sharing(id, button.dataset.enabled === 'true');

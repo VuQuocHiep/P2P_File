@@ -18,6 +18,12 @@ export default function UploadDialog() {
           ><input type="file" name="file" aria-label="Chọn file chia sẻ" required />
           <div className="section-note">Tối đa 2 GiB · Tự tạo manifest và mã băm</div>
         </div>
+        <div className="field">
+          <label htmlFor="upload-room">Phạm vi chia sẻ</label>
+          <select id="upload-room" name="roomId" defaultValue="">
+            <option value="">Danh mục chung (Công khai)</option>
+          </select>
+        </div>
         <p className="section-note">
           Nếu VirusTotal chưa có báo cáo, hệ thống tự gửi nội dung file tối đa 32 MiB để quét.
           Nội dung có thể được chia sẻ với đối tác và khách hàng VirusTotal.

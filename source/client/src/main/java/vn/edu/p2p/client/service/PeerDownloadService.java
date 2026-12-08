@@ -30,9 +30,16 @@ public class PeerDownloadService {
         context.peerSessionService.ready();
         JsonNode files = context.peerCatalogService.catalogData("");
         Manifest manifest = null;
+        String roomId = null;
         for (JsonNode file : files) {
-            if (file.path("manifest").path("id").asText().equals(fileId))
+            if (file.path("manifest").path("id").asText().equals(fileId)) {
                 manifest = context.json.treeToValue(file.path("manifest"), Manifest.class);
+                JsonNode roomNode = file.path("roomId");
+                roomId =
+                        roomNode.isNull() || roomNode.asText().isBlank()
+                                ? null
+                                : roomNode.asText().trim();
+            }
         }
         if (manifest == null)
             throw new IllegalArgumentException("File chưa được duyệt hoặc đã bị ẩn.");
@@ -50,7 +57,10 @@ public class PeerDownloadService {
                 entry = new Entry();
                 entry.manifest = manifest;
                 entry.catalogStatus = "APPROVED";
+                entry.roomId = roomId;
                 context.library.save(fileId, entry);
+            } else if (entry.roomId == null && roomId != null) {
+                entry.roomId = roomId;
             }
             job = context.jobs.findByFileId(fileId);
             if (job == null) {

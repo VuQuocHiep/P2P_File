@@ -13,6 +13,7 @@ public class LibraryMapper {
                 entry.complete,
                 entry.sharing,
                 entry.catalogStatus,
+                entry.roomId,
                 new ArrayList<>(entry.chunks));
     }
 }

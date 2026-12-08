@@ -13,7 +13,9 @@ export function fileTable(data, scanState) {
                 <td>
                   <strong>${esc(f.manifest.name)}</strong
                   ><small class="mono" title="${esc(f.manifest.id)}"
-                    >${esc(f.manifest.id.slice(0, 16))}… · ${esc(f.submittedBy)}</small
+                    >${esc(f.manifest.id.slice(0, 16))}… · ${esc(f.submittedBy)}${f.roomId
+                      ? ' · Phòng ' + esc(f.roomId)
+                      : ''}</small
                   >
                 </td>
                 <td>

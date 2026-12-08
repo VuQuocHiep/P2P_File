@@ -258,6 +258,26 @@ public class TrackerRoomService {
                 member.status = "REJECTED";
                 member.decidedAt = System.currentTimeMillis();
                 context.roomMembers.save(member);
+                Set<String> kickedPeers = new HashSet<>();
+                for (PeerEntity peer : context.peers.findAllByOrderByPositionAsc()) {
+                    if (username.equals(peer.owner)) kickedPeers.add(peer.id);
+                }
+                for (FileEntity file : context.files.findByRoomIdOrderByPositionAsc(room.id)) {
+                    boolean changed = false;
+                    for (String peerId : kickedPeers) {
+                        if (file.holders.remove(peerId) != null) changed = true;
+                        if (file.scanConsentPeers.remove(peerId)) changed = true;
+                    }
+                    if (changed) context.files.save(file);
+                    context.tickets
+                            .entrySet()
+                            .removeIf(
+                                    e ->
+                                            file.id.equals(e.getValue().fileId())
+                                                    && (username.equals(e.getValue().username())
+                                                            || kickedPeers.contains(
+                                                                    e.getValue().sourceId())));
+                }
                 context.log(a.username, "ROOM_KICK", room.id + ":" + username);
             } catch (Exception | Error failure) {
                 context.rollback(transaction);
@@ -342,9 +362,11 @@ public class TrackerRoomService {
         }
     }
 
-    /** Throws unless the account owns the room or is an approved member. */
+    /** Throws unless the room is active and the account owns it or is an approved member. */
     public void requireMember(String username, String roomId) {
         RoomEntity room = room(roomId);
+        if (!"ACTIVE".equals(room.status))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Phòng đã đóng.");
         if (room.owner.equals(username)) return;
         RoomMemberEntity member =
                 context.roomMembers.findByRoomIdAndUsername(room.id, username).orElse(null);
@@ -355,7 +377,7 @@ public class TrackerRoomService {
 
     public boolean member(String username, String roomId) {
         RoomEntity room = context.rooms.findRoomById(roomId).orElse(null);
-        if (room == null) return false;
+        if (room == null || !"ACTIVE".equals(room.status)) return false;
         if (room.owner.equals(username)) return true;
         return context.roomMembers
                 .findByRoomIdAndUsername(room.id, username)

@@ -51,8 +51,15 @@ public class PeerLibraryService {
     }
 
     public UploadResponse upload(MultipartFile upload) throws Exception {
+        return upload(upload, null);
+    }
+
+    public UploadResponse upload(MultipartFile upload, String roomId) throws Exception {
         context.peerSessionService.ready();
         if (upload.isEmpty()) throw new IllegalArgumentException("Hãy chọn file có dữ liệu.");
+        String targetRoom = roomId == null || roomId.isBlank() ? null : roomId.trim();
+        if (targetRoom != null && !targetRoom.matches("[a-zA-Z0-9][a-zA-Z0-9_-]{2,23}"))
+            throw new IllegalArgumentException("Mã phòng không hợp lệ.");
         String name =
                 Optional.ofNullable(upload.getOriginalFilename())
                         .orElse("file.bin")
@@ -62,13 +69,33 @@ public class PeerLibraryService {
         try {
             upload.transferTo(temporary);
             Manifest manifest = Manifest.create(temporary, name);
+            boolean existed;
+            String oldRoomId;
+            boolean oldSharing;
+            boolean oldComplete;
+            Set<Integer> oldChunks;
             synchronized (context.storage.monitor()) {
                 if (context.storage.isDeleted(manifest.id()))
                     throw new IllegalArgumentException("File đã được quản trị viên xóa toàn mạng.");
                 Entry previous = context.library.findByFileId(manifest.id());
+                existed = previous != null;
+                if (previous != null
+                        && previous.roomId != null
+                        && !Objects.equals(previous.roomId, targetRoom))
+                    throw new IllegalArgumentException(
+                            "File đã thuộc phòng " + previous.roomId + ".");
                 if (previous == null) {
                     previous = new Entry();
                     previous.manifest = manifest;
+                    oldRoomId = null;
+                    oldSharing = false;
+                    oldComplete = false;
+                    oldChunks = Set.of();
+                } else {
+                    oldRoomId = previous.roomId;
+                    oldSharing = previous.sharing;
+                    oldComplete = previous.complete;
+                    oldChunks = new TreeSet<>(previous.chunks);
                 }
                 if (context.jobs.findAll().stream()
                         .anyMatch(
@@ -80,16 +107,46 @@ public class PeerLibraryService {
                 AtomicFiles.move(temporary, context.storage.blob(manifest.id()));
                 previous.complete = true;
                 previous.sharing = true;
+                if (targetRoom != null || !existed) previous.roomId = targetRoom;
                 previous.chunks.clear();
                 for (int i = 0; i < manifest.hashes().size(); i++) previous.chunks.add(i);
                 context.library.save(manifest.id(), previous);
-                context.events.append("Chia sẻ " + manifest.name());
+                context.events.append(
+                        targetRoom == null
+                                ? "Chia sẻ " + manifest.name()
+                                : "Chia sẻ " + manifest.name() + " vào phòng " + targetRoom);
                 context.storage.saveCheckpoint();
             }
-            advertise(manifest.id());
+            try {
+                advertise(manifest.id());
+            } catch (Exception | Error failure) {
+                if (targetRoom != null) {
+                    synchronized (context.storage.monitor()) {
+                        if (!existed) {
+                            context.library.deleteByFileId(manifest.id());
+                            try {
+                                context.storage.deleteManagedFile(manifest.id());
+                            } catch (IOException ignored) {
+                            }
+                        } else {
+                            Entry entry = context.library.findByFileId(manifest.id());
+                            if (entry != null) {
+                                entry.roomId = oldRoomId;
+                                entry.sharing = oldSharing;
+                                entry.complete = oldComplete;
+                                entry.chunks = new TreeSet<>(oldChunks);
+                            }
+                        }
+                        context.storage.saveCheckpoint();
+                    }
+                }
+                throw failure;
+            }
+            String scopePrefix =
+                    targetRoom == null ? "Đã chia sẻ." : "Đã chia sẻ vào phòng " + targetRoom + ".";
             String message = manifest.size() <= 32L * 1024 * 1024
-                    ? "Đã chia sẻ. Tracker sẽ tự quét VirusTotal và tự duyệt nếu không có cảnh báo."
-                    : "Đã chia sẻ. File vượt 32 MiB nên tracker chỉ tra cứu báo cáo VirusTotal theo SHA-256.";
+                    ? scopePrefix + " Tracker sẽ tự quét VirusTotal và tự duyệt nếu không có cảnh báo."
+                    : scopePrefix + " File vượt 32 MiB nên tracker chỉ tra cứu báo cáo VirusTotal theo SHA-256.";
             return new UploadResponse(message, manifest);
         } finally {
             Files.deleteIfExists(temporary);

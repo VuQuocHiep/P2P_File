@@ -267,4 +267,65 @@ class RoomIntegrationTest {
         String generated = roomService.create(b, new RoomCreate("Tự sinh", "", null)).id();
         assertTrue(generated.matches("[a-z0-9]{8}"), generated);
     }
+
+    @Test
+    void movingLibraryFileIntoRoomHidesItFromOutsidersAndKickRevokesHoldersAndTickets()
+            throws Exception {
+        String alice = user("own"), bob = user("mem"), carol = user("out");
+        String a = token(alice), b = token(bob), c = token(carol);
+        String alicePeer = peer(a), bobPeer = peer(b), carolPeer = peer(c);
+        String roomId = roomId("priv");
+
+        roomService.create(a, new RoomCreate("Phòng kín", roomId, null));
+        roomService.join(b, roomId, null);
+        roomService.decide(a, roomId, bob, new RoomDecision("APPROVED"));
+
+        // Simulates uploading to library first (public) and then moving the file into the room.
+        Manifest moved = manifest("chuyen-vao-phong.pdf");
+        fileService.advertise(a, new Advertisement(alicePeer, moved, List.of(0)));
+        adminService.moderate(admin, "files", moved.id(), "APPROVED");
+        assertTrue(
+                fileService.files(c, "chuyen-vao-phong").stream()
+                        .anyMatch(f -> f.manifest().id().equals(moved.id())));
+        String carolTicket =
+                ticketService.ticket(c, new TicketRequest(moved.id(), alicePeer)).ticket();
+
+        var scoped =
+                fileService.advertise(
+                        a, new Advertisement(alicePeer, moved, List.of(0), false, roomId));
+        assertEquals(roomId, scoped.roomId());
+        assertTrue(fileService.files(c, "chuyen-vao-phong").isEmpty());
+        assertThrows(ResponseStatusException.class, () -> fileService.sources(c, moved.id()));
+        assertThrows(
+                ResponseStatusException.class,
+                () -> ticketService.ticket(c, new TicketRequest(moved.id(), alicePeer)));
+        assertThrows(
+                ResponseStatusException.class,
+                () -> ticketService.authorize(a, new CheckTicket(carolTicket, alicePeer, moved.id())));
+
+        // Member seeds the room file, then gets kicked: holder & ticket are revoked immediately.
+        fileService.advertise(b, new Advertisement(bobPeer, moved, List.of(0), false, roomId));
+        assertEquals(2, fileService.sources(a, moved.id()).size());
+        String bobTicket =
+                ticketService.ticket(b, new TicketRequest(moved.id(), alicePeer)).ticket();
+
+        roomService.removeMember(a, roomId, bob);
+        assertTrue(fileService.files(b, "chuyen-vao-phong").isEmpty());
+        assertEquals(1, fileService.sources(a, moved.id()).size());
+        assertThrows(
+                ResponseStatusException.class,
+                () -> ticketService.authorize(a, new CheckTicket(bobTicket, alicePeer, moved.id())));
+
+        // A genuinely public file already held by an outsider cannot be hijacked into a private room.
+        Manifest sharedPublic = manifest("cong-khai-chung.txt");
+        fileService.advertise(a, new Advertisement(alicePeer, sharedPublic, List.of(0)));
+        fileService.advertise(c, new Advertisement(carolPeer, sharedPublic, List.of(0)));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        fileService.advertise(
+                                a,
+                                new Advertisement(
+                                        alicePeer, sharedPublic, List.of(0), false, roomId)));
+    }
 }

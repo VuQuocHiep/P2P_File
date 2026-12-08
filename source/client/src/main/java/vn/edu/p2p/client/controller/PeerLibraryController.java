@@ -23,10 +23,13 @@ public class PeerLibraryController {
     }
 
     @PostMapping("/library")
-    public UploadResponse upload(@RequestParam("file") MultipartFile file, HttpServletRequest r)
+    public UploadResponse upload(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "roomId", required = false) String roomId,
+            HttpServletRequest r)
             throws Exception {
         auth(r);
-        return service.upload(file);
+        return service.upload(file, roomId);
     }
 
     @PatchMapping("/library/{id}/sharing")
